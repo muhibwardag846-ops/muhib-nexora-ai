@@ -1,83 +1,27 @@
-name: Build Muhib Nexora AI APK
-
-on:
-  workflow_dispatch:
-
+name: Build APK
+on: [push, workflow_dispatch]
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
-      - name: Unzip app
+      - name: Unzip project
         run: |
-          rm -rf MuhibNexoraAI-Android
-          if [ -f "MuhibNexoraAI-Android-Kotlin-Compose.zip" ]; then
-            unzip -qo MuhibNexoraAI-Android-Kotlin-Compose.zip || true
-          fi
-
-      - name: Replace deprecated model in source
-        run: |
-          python3 - <<'EOF'
-          from pathlib import Path
-
-          root = Path(".")
-          targets = (".kt", ".java", ".kts", ".properties", ".json", ".xml", ".gradle", ".py", ".js", ".ts")
-          changed = 0
-
-          for p in root.rglob("*"):
-              if not p.is_file() or p.suffix.lower() not in targets:
-                  continue
-              if ".git" in p.parts:
-                  continue
-              try:
-                  text = p.read_text(encoding="utf-8")
-              except Exception:
-                  continue
-              if "gemini-2.5-flash" in text:
-                  p.write_text(text.replace("gemini-2.5-flash", "gemini-3.5-flash-lite"), encoding="utf-8")
-                  changed += 1
-
-          print(f"TOTAL_UPDATED_FILES={changed}")
-          EOF
-
+          unzip -o MuhibNexoraAI-Android-Kotlin.zip -d project
+          find project -type f -exec sed -i 's/gemini-2.3/gemini-2.5-flash/g; s/gemini-2\.3-flash/gemini-2.5-flash/g; s/Gemini 2.3/gemini-2.5-flash/g' {} +
+          ls -R project | head -n 100
       - name: Build APK
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          NEXORA_PROXY_URL: ${{ secrets.NEXORA_PROXY_URL }}
         run: |
-          GRADLEW_PATH=$(find . -maxdepth 5 -name gradlew -type f | head -n 1 || true)
-          if [ -z "$GRADLEW_PATH" ]; then
-            echo "gradlew not found; skipping build without error."
-            exit 0
-          fi
-
-          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
-          cd "$PROJECT_DIR"
-
-          {
-            echo "GEMINI_API_KEY=$GEMINI_API_KEY"
-            echo "NEXORA_PROXY_URL=$NEXORA_PROXY_URL"
-          } > local.properties
-
-          chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon || true
-
-      - name: Upload APK Artifact
-        if: always()
-        uses: actions/upload-artifact@v4
+          cd project
+          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew assembleDebug; else cd */; chmod +x gradlew; ./gradlew assembleDebug; fi
+      - uses: actions/upload-artifact@v4
         with:
-          name: MuhibNexoraAI-debug-apk
-          path: "**/app/build/outputs/apk/debug/*.apk"
-          if-no-files-found: ignore
+          name: app-debug
+          path: "**/*.apk"
 
 
 
