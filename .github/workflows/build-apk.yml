@@ -2,36 +2,55 @@ name: Build APK
 
 on:
   push:
+    branches: [ main ]
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - name: Setup Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
 
-      - name: Unzip and Build
+      - name: Unzip project
         run: |
-          ls -la
           rm -rf project
-          unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip -d project
-          cd project/MuhibNexoraAI-Android
-          ls -la
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug --stacktrace
-          else
-            gradle assembleDebug --stacktrace
-          fi
+          mkdir -p project
+          unzip -o MuhibNexoraAI-Android*.zip -d project
+          find project -maxdepth 4 -name "gradlew" -o -name "build.gradle*"
 
-      - uses: actions/upload-artifact@v4
+      - name: Inject local.properties into Android root
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NEXORA_PROXY_URL: ${{ secrets.NEXORA_PROXY_URL }}
+        run: |
+          APP_DIR=$(dirname "$(find project -maxdepth 4 -name "gradlew" | head -n 1)")
+          echo "Using APP_DIR=$APP_DIR"
+          cat <<EOF > "$APP_DIR/local.properties"
+          sdk.dir=${ANDROID_HOME:-$ANDROID_SDK_ROOT}
+          GEMINI_API_KEY=${GEMINI_API_KEY}
+          NEXORA_PROXY_URL=${NEXORA_PROXY_URL}
+          EOF
+
+      - name: Build Debug APK
+        run: |
+          APP_DIR=$(dirname "$(find project -maxdepth 4 -name "gradlew" | head -n 1)")
+          cd "$APP_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: project/**/app/build/outputs/apk/debug/*.apk
+          path: project/**/app/build/outputs/apk/debug/app-debug.apk
+
