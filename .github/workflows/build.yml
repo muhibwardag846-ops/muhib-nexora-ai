@@ -13,7 +13,7 @@ jobs:
         run: unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip
       - uses: gradle/actions/setup-gradle@v3
         with:
-          gradle-version: 8.7
+          gradle-version: 8.9
       - name: Build APK
         run: |
           cd MuhibNexoraAI-Android
