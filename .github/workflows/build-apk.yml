@@ -11,25 +11,11 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Unzip and Build
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           ls -la
           mkdir -p project
           for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d project; done
-          find project -name "*.zip" -exec unzip -o {} -d project \; 2>/dev/null || true
-          grep -rl "gemini-2.3" . 2>/dev/null | xargs -r sed -i 's/gemini-2.3-flash/gemini-2.5-flash/g; s/gemini-2.3/gemini-2.5-flash/g' || true
-          echo "--- Files ---"
-          find . -maxdepth 4 | head -n 200
-          DIR=$(find . -name "settings.gradle*" -o -name "build.gradle*" | head -n 1 | xargs -r dirname)
-          if [ -z "$DIR" ]; then DIR="."; fi
-          echo "Project folder: $DIR"
-          cd "$DIR"
-          if [ -f gradlew ]; then
-            chmod +x gradlew
-            ./gradlew assembleDebug
-          else
-            gradle assembleDebug
-          fi
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-debug
-          path: "**/*.apk"
+          find project -name "*.zip" -exec unzip -o {} -d project \;
+          grep -rl "gemini-2.3
