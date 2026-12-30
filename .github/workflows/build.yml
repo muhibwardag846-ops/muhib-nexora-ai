@@ -11,7 +11,8 @@ jobs:
           java-version: 17
       - name: Unzip project
         run: |
-          unzip -o MuhibNexoraAI-Android-Kotlin.zip -d project
+          ls -la
+          unzip -o "*.zip" -d project
           find project -type f -exec sed -i 's/gemini-2.3/gemini-2.5-flash/g; s/gemini-2\.3-flash/gemini-2.5-flash/g; s/Gemini 2.3/gemini-2.5-flash/g' {} +
           ls -R project | head -n 100
       - name: Build APK
