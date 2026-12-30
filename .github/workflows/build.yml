@@ -1,0 +1,24 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Unzip app
+        run: unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip
+      - uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.7
+      - name: Build APK
+        run: |
+          cd MuhibNexoraAI-Android
+          gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MuhibNexoraAI-APK
+          path: "**/outputs/apk/debug/*.apk"
