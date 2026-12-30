@@ -18,28 +18,34 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Replace deprecated model in repo source
+      - name: Unzip app
+        run: |
+          rm -rf MuhibNexoraAI-Android
+          unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip
+
+      - name: Replace deprecated model in extracted source
         run: |
           python3 - <<'EOF'
           from pathlib import Path
 
-          root = Path(".")
+          root = Path("MuhibNexoraAI-Android")
           targets = (".kt", ".java", ".kts", ".properties", ".json", ".xml", ".gradle", ".py", ".js", ".ts")
           changed = 0
 
-          for p in root.rglob("*"):
-              if not p.is_file() or p.suffix.lower() not in targets:
-                  continue
-              if ".git" in p.parts:
-                  continue
-              try:
-                  text = p.read_text(encoding="utf-8")
-              except Exception:
-                  continue
-              if "gemini-2.5-flash" in text:
-                  p.write_text(text.replace("gemini-2.5-flash", "gemini-3.5-flash-lite"), encoding="utf-8")
-                  print(f"UPDATED: {p}")
-                  changed += 1
+          if root.exists():
+              for p in root.rglob("*"):
+                  if not p.is_file() or p.suffix.lower() not in targets:
+                      continue
+                  if ".git" in p.parts:
+                      continue
+                  try:
+                      text = p.read_text(encoding="utf-8")
+                  except Exception:
+                      continue
+                  if "gemini-2.5-flash" in text:
+                      p.write_text(text.replace("gemini-2.5-flash", "gemini-3.5-flash-lite"), encoding="utf-8")
+                      print(f"UPDATED: {p}")
+                      changed += 1
 
           print(f"TOTAL_UPDATED_FILES={changed}")
           EOF
@@ -54,14 +60,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NEXORA_PROXY_URL: ${{ secrets.NEXORA_PROXY_URL }}
         run: |
-          PROJECT_DIR="."
-          if [ -d "MuhibNexoraAI-Android" ]; then
-            PROJECT_DIR="MuhibNexoraAI-Android"
-          elif [ -d "android-app" ]; then
-            PROJECT_DIR="android-app"
-          fi
-
-          cd "$PROJECT_DIR"
+          cd MuhibNexoraAI-Android
           {
             echo "GEMINI_API_KEY=$GEMINI_API_KEY"
             echo "NEXORA_PROXY_URL=$NEXORA_PROXY_URL"
@@ -73,6 +72,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MuhibNexoraAI-debug-apk
-          path: "**/app/build/outputs/apk/debug/*.apk"
+          path: MuhibNexoraAI-Android/app/build/outputs/apk/debug/*.apk
+
 
 
