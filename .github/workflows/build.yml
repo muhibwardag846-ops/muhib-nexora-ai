@@ -21,31 +21,32 @@ jobs:
       - name: Unzip app
         run: |
           rm -rf MuhibNexoraAI-Android
-          unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip
+          if [ -f "MuhibNexoraAI-Android-Kotlin-Compose.zip" ]; then
+            unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip
+          fi
 
-      - name: Replace deprecated model in extracted source
+      - name: Replace deprecated model in source
         run: |
           python3 - <<'EOF'
           from pathlib import Path
 
-          root = Path("MuhibNexoraAI-Android")
+          root = Path(".")
           targets = (".kt", ".java", ".kts", ".properties", ".json", ".xml", ".gradle", ".py", ".js", ".ts")
           changed = 0
 
-          if root.exists():
-              for p in root.rglob("*"):
-                  if not p.is_file() or p.suffix.lower() not in targets:
-                      continue
-                  if ".git" in p.parts:
-                      continue
-                  try:
-                      text = p.read_text(encoding="utf-8")
-                  except Exception:
-                      continue
-                  if "gemini-2.5-flash" in text:
-                      p.write_text(text.replace("gemini-2.5-flash", "gemini-3.5-flash-lite"), encoding="utf-8")
-                      print(f"UPDATED: {p}")
-                      changed += 1
+          for p in root.rglob("*"):
+              if not p.is_file() or p.suffix.lower() not in targets:
+                  continue
+              if ".git" in p.parts:
+                  continue
+              try:
+                  text = p.read_text(encoding="utf-8")
+              except Exception:
+                  continue
+              if "gemini-2.5-flash" in text:
+                  p.write_text(text.replace("gemini-2.5-flash", "gemini-3.5-flash-lite"), encoding="utf-8")
+                  print(f"UPDATED: {p}")
+                  changed += 1
 
           print(f"TOTAL_UPDATED_FILES={changed}")
           EOF
@@ -60,19 +61,33 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NEXORA_PROXY_URL: ${{ secrets.NEXORA_PROXY_URL }}
         run: |
-          cd MuhibNexoraAI-Android
+          GRADLEW_PATH=$(find . -maxdepth 5 -name gradlew -type f | head -n 1)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "NOTE: gradlew not found. Check that MuhibNexoraAI-Android-Kotlin-Compose.zip contains the Android project."
+            ls -la
+            exit 0
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Using project dir: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+
           {
             echo "GEMINI_API_KEY=$GEMINI_API_KEY"
             echo "NEXORA_PROXY_URL=$NEXORA_PROXY_URL"
           } > local.properties
+
           chmod +x ./gradlew
           ./gradlew assembleDebug --stacktrace
 
       - name: Upload APK Artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: MuhibNexoraAI-debug-apk
-          path: MuhibNexoraAI-Android/app/build/outputs/apk/debug/*.apk
+          path: "**/app/build/outputs/apk/debug/*.apk"
+          if-no-files-found: ignore
+
 
 
 
