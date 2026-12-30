@@ -1,3 +1,4 @@
+
 name: Build Muhib Nexora AI APK
 
 on:
@@ -19,28 +20,26 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-          cache: gradle
 
       - name: Unzip app
         run: |
-          set -e
-          rm -rf extracted_app MuhibNexoraAI-Android
+          rm -rf extracted_app
           mkdir -p extracted_app
           if [ -f "MuhibNexoraAI-Android-Kotlin-Compose.zip" ]; then
             unzip -qo MuhibNexoraAI-Android-Kotlin-Compose.zip -d extracted_app
             echo "ZIP_EXTRACTED=true"
           else
-            echo "ZIP_EXTRACTED=false"
+            echo "ZIP_EXTRACTED=false (looking for a project in the repo itself)"
             ls -la
           fi
 
       - name: Replace deprecated model
         run: |
-          python3 - <<'EOF'
+          python3 - <<'PY'
           from pathlib import Path
 
           root = Path("extracted_app")
-          if not root.exists():
+          if not any(root.iterdir()):
               root = Path(".")
 
           targets = {
@@ -56,33 +55,31 @@ jobs:
                   continue
               try:
                   text = p.read_text(encoding="utf-8")
-              except Exception:
+              except UnicodeDecodeError:
                   continue
-              if "gemini-2.5-flash" in text:
-                  p.write_text(
-                      text.replace("gemini-2.5-flash", "gemini-3.5-flash-lite"),
-                      encoding="utf-8"
-                  )
+              # also matches the start of "gemini-2.5-flash-lite" etc.
+              new = text
+              for old in ("gemini-2.5-flash-lite", "gemini-2.5-flash"):
+                  new = new.replace(old, "gemini-3.5-flash-lite")
+              if new != text:
+                  p.write_text(new, encoding="utf-8")
                   print(f"UPDATED: {p}")
                   changed += 1
 
           print(f"TOTAL_UPDATED_FILES={changed}")
-          EOF
+          PY
 
       - name: Build APK
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           NEXORA_PROXY_URL: ${{ secrets.NEXORA_PROXY_URL }}
         run: |
-          GRADLEW_PATH=$(find extracted_app -maxdepth 5 -name gradlew -type f 2>/dev/null | head -n 1 || true)
-          if [ -z "$GRADLEW_PATH" ]; then
-            GRADLEW_PATH=$(find . -maxdepth 4 -name gradlew -type f -not -path './.git/*' 2>/dev/null | head -n 1 || true)
-          fi
+          GRADLEW_PATH=$(find . -maxdepth 6 -name gradlew -type f -not -path './.git/*' | head -n 1)
 
           if [ -z "$GRADLEW_PATH" ]; then
-            echo "SKIP_BUILD: gradlew not found."
-            find extracted_app -maxdepth 3 2>/dev/null || true
-            exit 0
+            echo "::error::gradlew not found. Add the Gradle wrapper to the project."
+            find . -maxdepth 4 -not -path './.git*'
+            exit 1
           fi
 
           PROJECT_DIR=$(dirname "$GRADLEW_PATH")
@@ -95,16 +92,14 @@ jobs:
           } > local.properties
 
           chmod +x ./gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace || echo "GRADLE_BUILD_FINISHED_WITH_WARNINGS"
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Upload APK Artifact
-        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: MuhibNexoraAI-debug-apk
-          path: "**/app/build/outputs/apk/debug/*.apk"
-          if-no-files-found: ignore
-
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
 
 
 
