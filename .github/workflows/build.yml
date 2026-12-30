@@ -9,16 +9,21 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - name: Unzip project
+      - name: Unzip and Build
         run: |
           ls -la
-          unzip -o "*.zip" -d project
-          find project -type f -exec sed -i 's/gemini-2.3/gemini-2.5-flash/g; s/gemini-2\.3-flash/gemini-2.5-flash/g; s/Gemini 2.3/gemini-2.5-flash/g' {} +
-          ls -R project | head -n 100
-      - name: Build APK
-        run: |
-          cd project
-          if [ -f gradlew ]; then chmod +x gradlew; ./gradlew assembleDebug; else cd */; chmod +x gradlew; ./gradlew assembleDebug; fi
+          mkdir -p project
+          for z in *.zip; do [ -f "$z" ] && unzip -o "$z" -d project; done
+          find . -name "*.zip" -path "./project/*" -exec unzip -o {} -d project \;
+          find . -type f -exec sed -i 's/gemini-2.3/gemini-2.5-flash/g; s/gemini-2\.3-flash/gemini-2.5-flash/g' {} + 2>/dev/null || true
+          echo "--- Files ---"
+          find . -maxdepth 4 | head -n 200
+          GRADLEW=$(find . -name gradlew | head -n 1)
+          echo "gradlew: $GRADLEW"
+          if [ -z "$GRADLEW" ]; then echo "gradlew nahi mila"; exit 1; fi
+          cd "$(dirname "$GRADLEW")"
+          chmod +x gradlew
+          ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
