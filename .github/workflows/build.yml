@@ -1,5 +1,9 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build Muhib Nexora AI APK
+
+on:
+  push:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -9,16 +13,28 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+
       - name: Unzip app
         run: unzip -o MuhibNexoraAI-Android-Kotlin-Compose.zip
+
       - uses: gradle/actions/setup-gradle@v3
         with:
           gradle-version: 8.9
+
       - name: Build APK
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          NEXORA_PROXY_URL: ${{ secrets.NEXORA_PROXY_URL }}
         run: |
           cd MuhibNexoraAI-Android
-          gradle assembleDebug --stacktrace
+          {
+            echo "GEMINI_API_KEY=$GEMINI_API_KEY"
+            echo "NEXORA_PROXY_URL=$NEXORA_PROXY_URL"
+          } > local.properties
+          ./gradlew assembleDebug --stacktrace || gradle assembleDebug --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
-          name: MuhibNexoraAI-APK
+          name: Muhib-Nexora-AI-APK
           path: "**/outputs/apk/debug/*.apk"
+
