@@ -13,6 +13,8 @@ jobs:
         run: |
           unzip -o *.zip -d project
           cd $(dirname $(find project -name gradlew | head -1))
+          sed -i 's/google()/google()\n        gradlePluginPortal()\n        mavenCentral()/g' settings.gradle.kts
+          cat settings.gradle.kts
           keytool -genkeypair -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -dname "CN=Android Debug,O=Android,C=US" -keyalg RSA -keysize 2048 -validity 10000
           chmod +x gradlew
           ./gradlew assembleDebug
