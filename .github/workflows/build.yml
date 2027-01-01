@@ -16,19 +16,19 @@ jobs:
         run: |
           mkdir -p project
           unzip -o "Nexora (2).zip" -d project
-          ls -R project | head -n 100
 
       - name: Make model fast and fix voice
         run: |
           find project -type f \( -name "*.kt" -o -name "*.java" \) -exec sed -i -E 's/gemini-[A-Za-z0-9._-]+/gemini-2.5-flash-lite/g' {} +
           python3 - << 'PY'
           import pathlib, re
+          code = '        try { Class.forName("com.google.firebase.FirebaseApp").getMethod("initializeApp", android.content.Context::class.java).invoke(null, this) } catch (e: Exception) {}\n'
           for p in pathlib.Path('project').rglob('MainActivity.kt'):
               t = p.read_text(errors='ignore')
-              if 'FirebaseApp.initializeApp' not in t:
-                  if 'import com.google.firebase.FirebaseApp' not in t:
-                      t = re.sub(r'(package [^\n]+\n)', r'\1\nimport com.google.firebase.FirebaseApp\n', t, count=1)
-                  t = re.sub(r'(super\.onCreate\([^)]*\)\n)', r'\1        try { FirebaseApp.initializeApp(this) } catch (e: Exception) {}\n', t, count=1)
+              t = t.replace('import com.google.firebase.FirebaseApp\n', '')
+              t = re.sub(r'.*FirebaseApp\.initializeApp.*\n', '', t)
+              if 'com.google.firebase.FirebaseApp' not in t:
+                  t = re.sub(r'(super\.onCreate\([^)]*\)\n)', r'\1' + code, t, count=1)
                   p.write_text(t)
                   print('Patched', p)
           PY
@@ -39,14 +39,14 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Create debug keystore
+      - name: Create debug keystore everywhere
         run: |
-          for d in project project/Nexora; do
-            mkdir -p "$d"
+          find project -type d | while read d; do
             if [ ! -f "$d/debug.keystore" ]; then
-              keytool -genkeypair -v -keystore "$d/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+              keytool -genkeypair -keystore "$d/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || true
             fi
           done
+          grep -R -A5 -i "signingConfig" project --include="*.kts" --include="*.gradle" || true
 
       - name: Grant execute permission for gradlew
         run: find project -name "gradlew" -exec chmod +x {} \;
