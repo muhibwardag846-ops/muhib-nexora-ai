@@ -18,8 +18,20 @@ jobs:
           unzip -o "Nexora (2).zip" -d project
           ls -R project | head -n 100
 
-      - name: Make model fast
-        run: find project -type f \( -name "*.kt" -o -name "*.java" \) -exec sed -i -E 's/gemini-[A-Za-z0-9._-]+/gemini-2.5-flash-lite/g' {} +
+      - name: Make model fast and fix voice
+        run: |
+          find project -type f \( -name "*.kt" -o -name "*.java" \) -exec sed -i -E 's/gemini-[A-Za-z0-9._-]+/gemini-2.5-flash-lite/g' {} +
+          python3 - << 'PY'
+          import pathlib, re
+          for p in pathlib.Path('project').rglob('MainActivity.kt'):
+              t = p.read_text(errors='ignore')
+              if 'FirebaseApp.initializeApp' not in t:
+                  if 'import com.google.firebase.FirebaseApp' not in t:
+                      t = re.sub(r'(package [^\n]+\n)', r'\1\nimport com.google.firebase.FirebaseApp\n', t, count=1)
+                  t = re.sub(r'(super\.onCreate\([^)]*\)\n)', r'\1        try { FirebaseApp.initializeApp(this) } catch (e: Exception) {}\n', t, count=1)
+                  p.write_text(t)
+                  print('Patched', p)
+          PY
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
