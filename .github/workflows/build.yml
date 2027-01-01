@@ -25,12 +25,9 @@ jobs:
           code = '        try { Class.forName("com.google.firebase.FirebaseApp").getMethod("initializeApp", android.content.Context::class.java).invoke(null, this) } catch (e: Exception) {}\n'
           for p in pathlib.Path('project').rglob('MainActivity.kt'):
               t = p.read_text(errors='ignore')
-              t = t.replace('import com.google.firebase.FirebaseApp\n', '')
-              t = re.sub(r'.*FirebaseApp\.initializeApp.*\n', '', t)
               if 'com.google.firebase.FirebaseApp' not in t:
                   t = re.sub(r'(super\.onCreate\([^)]*\)\n)', r'\1' + code, t, count=1)
                   p.write_text(t)
-                  print('Patched', p)
           PY
 
       - name: Setup JDK 17
@@ -39,14 +36,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Create debug keystore everywhere
+      - name: Create debug keystore
         run: |
-          find project -type d | while read d; do
-            if [ ! -f "$d/debug.keystore" ]; then
-              keytool -genkeypair -keystore "$d/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || true
-            fi
+          for d in project project/Nexora project/Nexora/app project/app; do
+            mkdir -p "$d"
+            keytool -genkeypair -keystore "$d/debug.keystore" -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 || true
           done
-          grep -R -A5 -i "signingConfig" project --include="*.kts" --include="*.gradle" || true
 
       - name: Grant execute permission for gradlew
         run: find project -name "gradlew" -exec chmod +x {} \;
